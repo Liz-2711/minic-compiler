@@ -1,0 +1,643 @@
+%option lang = "C++"
+
+%decls %{
+    #include <vector>
+	#include <string>
+	#include <unordered_set>
+    #include <iostream>
+    #include "ast.hpp"
+    #include <stdexcept>
+
+    enum class RelationalOperator {
+        OP_neg,         // "!="
+        OP_equl,        // "=="
+        OP_menor,       // "<"
+        OP_mayor,       // ">"
+        OP_menor_que,   // "<="
+        OP_mayor_que    // ">="
+    };
+    std::string RelationalToString(RelationalOperator op);
+
+   
+    enum class LogicalOperator {
+        OP_or,   // "||"
+        OP_and   // "&&"
+    };
+    std::string LogicalToString(LogicalOperator op);
+
+   
+    enum class ArithmeticOperator {
+        OP_suma,   // +
+        OP_menos,  // -
+        OP_div,    // /
+        OP_mult,   // *
+        OP_mod     // %
+    };
+    std::string ArithmeticToString(ArithmeticOperator op);
+
+  
+    enum class UnaryOperator {
+        OP_neg,     // "!"
+        OP_menos
+    };
+    std::string OperatorToString(UnaryOperator op);
+
+
+   
+    //std::string OperatorToString(Operator op);
+    class AstNode;
+    using NodeVector = std::vector<AstNode*>;
+    using stdString = std::string;
+    using USet = std::unordered_set<std::string>;
+    // =======================
+// TABLA DE SÍMBOLOS
+// =======================
+class SymbolTable {
+    std::unordered_set<std::string> symbols;
+
+public:
+    void declare(const std::string& name) {
+        if (symbols.count(name)) {
+            throw std::runtime_error(
+                "Semantic Error: variable redeclared: " + name
+            );
+        }
+        symbols.insert(name);
+    }
+
+    void use(const std::string& name) const {
+        if (!symbols.count(name)) {
+            throw std::runtime_error(
+                "Semantic Error: variable not declared: " + name
+            );
+        }
+    }
+};
+
+
+%}
+%{
+    #include "ast.hpp"
+    // Relational
+    std::string RelationalToString(RelationalOperator op){
+        switch(op){
+            case RelationalOperator::OP_neg:       return "!=";
+            case RelationalOperator::OP_equl:      return "==";
+            case RelationalOperator::OP_menor:     return "<";
+            case RelationalOperator::OP_mayor:     return ">";
+            case RelationalOperator::OP_menor_que: return "<=";
+            case RelationalOperator::OP_mayor_que: return ">=";
+            default: return "UNKNOWN_REL";
+        }
+    }
+
+    // Logical
+    std::string LogicalToString(LogicalOperator op){
+        switch(op){
+            case LogicalOperator::OP_or:  return "||";
+            case LogicalOperator::OP_and: return "&&";
+            default: return "UNKNOWN_LOG";
+        }
+    }
+
+    // Arithmetic
+    std::string ArithToString(ArithmeticOperator op){
+        switch(op){
+            case ArithmeticOperator::OP_suma:  return "+";
+            case ArithmeticOperator::OP_menos: return "-";
+            case ArithmeticOperator::OP_div:   return "/";
+            case ArithmeticOperator::OP_mult:  return "*";
+            case ArithmeticOperator::OP_mod:   return "%";
+            default: return "UNKNOWN_ARI";
+        }
+    }
+
+
+    // Unary
+    std::string UnaryToString(UnaryOperator op){
+        switch(op){
+            case UnaryOperator::OP_neg: return "!";
+            case UnaryOperator::OP_menos: return "-";
+            default: return "UNKNOWN_UNARY";
+        }
+    }
+%}
+%node AstNode %abstract %typedef
+
+%node Program AstNode = {
+   AstNode *stmts;
+   
+}
+
+%node Statement AstNode %abstract 
+
+%node StatementList Statement ={
+	NodeVector stmts;
+}
+
+
+%node AssignmentStmt Statement = {
+
+    AstNode *lhs; 
+    AstNode *rhs; 
+}
+%node WhileStmt Statement ={
+
+   AstNode *expr;
+   AstNode *stmt;
+
+}
+%node PrintStmt Statement={
+   AstNode *stmt;
+
+}
+%node blockStmt Statement ={ 
+
+    AstNode *stmts;
+}
+
+%node ifStmt Statement ={
+    AstNode *expr;
+    AstNode *stmt;
+    AstNode *elseStmt;
+
+}
+%node varDcl AstNode %abstract 
+
+
+
+%node SingleVarDclStmt varDcl = {
+   AstNode *var;
+   AstNode *expr;
+    
+} 
+
+%node varDclStmt varDcl = {
+   NodeVector VarList;
+}
+%node Expression AstNode %abstract
+
+%node CompareExpr Expression ={
+    AstNode *expr1;
+    RelationalOperator op;
+    AstNode *expr2; 
+
+}
+
+%node  LogicalExpr Expression ={
+    AstNode *expr1;
+    LogicalOperator op;
+    AstNode *expr2; 
+
+}
+
+%node ArithmeticExpr Expression ={
+    AstNode *expr1;
+    ArithmeticOperator op;
+    AstNode *expr2; 
+}
+%node UnaryExpr Expression = {
+    UnaryOperator op;     
+    AstNode *expr;  
+}
+
+%node VarExpr Expression ={
+    stdString var;
+} 
+%node NumExpr Expression ={
+    int Number;
+}
+%node InputExpr Expression = { }
+
+%node ArrayAccessExpr Expression = {
+    stdString arrayName;
+    AstNode *indexExpr;
+}
+
+%node ArrayDclStmt Statement = {
+    stdString arrayName;
+    AstNode *sizeExpr;
+    NodeVector initList;
+}
+
+%node ArrayAssignStmt Statement = {
+    stdString arrayName;
+    AstNode *indexExpr;
+    AstNode *valueExpr;
+}
+
+%node ForStmt Statement = {
+    AstNode *init;
+    AstNode *cond;
+    AstNode *update;
+    AstNode *body;
+}
+
+%node SwitchStmt Statement = {
+    AstNode *expr;
+    NodeVector cases;
+}
+
+%node CaseStmt AstNode = {
+    AstNode *caseValue;
+    NodeVector stmts;
+}
+
+%node DefaultStmt AstNode = {
+    NodeVector stmts;
+}
+
+%operation %virtual stdString toCpp(AstNode *this, USet &varSet)
+%operation %virtual void check(AstNode *this, SymbolTable &table)
+
+toCpp(Program){
+
+    std::string output = "";
+    std::string statements;
+    
+    output +="#include <iostream>\n";
+    output +="#include <string>\n";
+    output +="#include <fstream>\n";
+
+    output +="int main() {\n";
+
+      // generate statements (this will fill varSet as a side-effect)
+    if (stmts) {
+        statements = stmts->toCpp(varSet);
+    } else {
+        statements = "";
+    }
+
+    
+    output += statements;
+
+    output += "return 0;\n}";
+    return output;
+}
+toCpp(AssignmentStmt){
+    std::string lhsName = lhs->toCpp(varSet);
+
+    if (lhsName.empty()) {
+        throw std::runtime_error("AssignmentStmt::toCpp: empty LHS variable name");
+    }
+
+    if (!rhs) {
+        throw std::runtime_error("AssignmentStmt::toCpp: rhs == nullptr");
+    }
+
+    // CASO ESPECIAL: input()
+    if (dynamic_cast<InputExpr*>(rhs)) {
+        return "std::cin >> " + lhsName + ";";
+    }
+
+    return lhsName + " = " + rhs->toCpp(varSet) + ";";
+}
+
+check(Program){
+    if (stmts)
+        stmts->check(table);
+}
+check(StatementList){
+    for (auto *stmt : stmts) {
+        if (stmt)
+            stmt->check(table);
+    }
+}
+
+check(SingleVarDclStmt){
+    // var es VarExpr
+    table.declare(var->toCpp(*(new USet())));
+    if (expr)
+        expr->check(table);
+}
+check(VarExpr){
+    table.use(var);
+}
+check(AssignmentStmt){
+    lhs->check(table);   // verifica que exista
+    rhs->check(table);
+}
+check(PrintStmt){
+    stmt->check(table);
+}
+check(ifStmt){
+    expr->check(table);
+    stmt->check(table);
+    if (elseStmt)
+        elseStmt->check(table);
+}
+check(blockStmt){
+    stmts->check(table);
+}
+check(ArithmeticExpr){
+    // Solo detectar divisor literal 0
+    if ((op == ArithmeticOperator::OP_div || op == ArithmeticOperator::OP_mod)) {
+        NumExpr *num = dynamic_cast<NumExpr*>(expr2);
+        if (num && num->Number == 0) {
+            throw std::runtime_error(
+                "Runtime Error: division or modulo by zero"
+            );
+        }
+    }
+
+    // chequeo normal de subexpresiones
+    expr1->check(table);
+    expr2->check(table);
+}
+
+
+check(LogicalExpr){
+    expr1->check(table);
+    expr2->check(table);
+}
+
+check(CompareExpr){
+    expr1->check(table);
+    expr2->check(table);
+}
+
+check(UnaryExpr){
+    expr->check(table);
+}
+check(NumExpr){}
+
+check(InputExpr){}
+check(WhileStmt){
+    if (expr)
+        expr->check(table);
+    if (stmt)
+        stmt->check(table);
+}
+check(varDclStmt){
+    for (auto *decl : VarList) {
+        if (decl)
+            decl->check(table);
+    }
+}
+
+check(ArrayAccessExpr){
+    table.use(arrayName);
+    if (indexExpr)
+        indexExpr->check(table);
+}
+
+check(ArrayDclStmt){
+    table.declare(arrayName);
+    if (sizeExpr)
+        sizeExpr->check(table);
+    for (auto *elem : initList) {
+        if (elem)
+            elem->check(table);
+    }
+}
+
+check(ArrayAssignStmt){
+    table.use(arrayName);
+    if (indexExpr)
+        indexExpr->check(table);
+    if (valueExpr)
+        valueExpr->check(table);
+}
+
+check(ForStmt){
+    if (init)
+        init->check(table);
+    if (cond)
+        cond->check(table);
+    if (update)
+        update->check(table);
+    if (body)
+        body->check(table);
+}
+
+check(SwitchStmt){
+    if (expr)
+        expr->check(table);
+    for (auto *c : cases) {
+        if (c)
+            c->check(table);
+    }
+}
+
+check(CaseStmt){
+    if (caseValue)
+        caseValue->check(table);
+    for (auto *stmt : stmts) {
+        if (stmt)
+            stmt->check(table);
+    }
+}
+
+check(DefaultStmt){
+    for (auto *stmt : stmts) {
+        if (stmt)
+            stmt->check(table);
+    }
+}
+
+toCpp(StatementList)
+{	
+    std::string statements;
+    for(auto *stmt:stmts)
+	{
+		statements += stmt->toCpp(varSet) + "\n";
+	}
+
+    return statements;
+}
+
+toCpp(WhileStmt){
+
+    return "while (" + expr->toCpp(varSet) + ")" + stmt->toCpp(varSet);
+}
+// Se necistara convertir la expression en 
+//variable para print 
+
+toCpp(PrintStmt){   
+    return "std::cout << " + stmt->toCpp(varSet) + " << std::endl;";
+}
+toCpp(blockStmt){
+   
+      return "{"+stmts->toCpp(varSet)+"}"; 
+}
+toCpp(ifStmt){
+
+    if(elseStmt == nullptr)
+    return "if("+ expr->toCpp(varSet) +")" +stmt->toCpp(varSet);
+        else 
+             return "if("+ expr->toCpp(varSet)+ ")" +stmt->toCpp(varSet) + " else \n"+ elseStmt->toCpp(varSet);
+}toCpp(varDclStmt) {
+    std::string code = "int ";
+    bool first = true;
+
+    for (auto *varDclList : VarList) {
+        if (!varDclList) continue;
+        // each element returns a fragment like "x" or "x = 5"
+        std::string part = varDclList->toCpp(varSet);
+        if (part.empty()) {
+            // skip empty parts (defensive)
+            std::cerr << "Warning: varDclStmt::toCpp: skipping empty var entry\n";
+            continue;
+        }
+        if (!first) code += ", ";
+        code += part;
+        first = false;
+    }
+
+    // if nothing was added, return empty string (no declaration)
+    if (first) return std::string();
+
+    code += ";";
+    return code;
+}
+
+toCpp(SingleVarDclStmt) {
+    if (!var) throw std::runtime_error("SingleVarDclStmt::toCpp: var == nullptr");
+
+    // compute name once
+    std::string varName = var->toCpp(varSet);
+    if (varName.empty()) {
+        throw std::runtime_error("SingleVarDclStmt::toCpp: empty variable name");
+    }
+
+    // register variable (for top-level declarations)
+    varSet.insert(varName);
+
+    if (!expr) {
+        // declaration without initializer: just the name
+        return varName;
+    }
+
+    // with initializer
+    return varName + " = " + expr->toCpp(varSet);
+}
+toCpp(LogicalExpr){
+
+  return "(" + expr1->toCpp(varSet) + LogicalToString(op) + expr2->toCpp(varSet) + ")";
+
+
+}
+
+toCpp(CompareExpr){
+   return "(" + expr1->toCpp(varSet) + RelationalToString(op) + expr2->toCpp(varSet) + ")";
+
+}
+toCpp(ArithmeticExpr){
+return "(" + expr1->toCpp(varSet) + ArithToString(op) + expr2->toCpp(varSet) + ")";
+}
+
+toCpp(VarExpr){
+    return var;
+}
+toCpp(NumExpr){
+    return std::to_string(Number);
+}
+toCpp(UnaryExpr){
+return "(" + UnaryToString(op) + expr->toCpp(varSet) + ")";
+}
+toCpp(InputExpr){
+    return "";
+}
+
+toCpp(ArrayAccessExpr){
+    return arrayName + "[" + indexExpr->toCpp(varSet) + "]";
+}
+
+toCpp(ArrayDclStmt){
+    std::string code = "int " + arrayName;
+    
+    if (sizeExpr) {
+        code += "[" + sizeExpr->toCpp(varSet) + "]";
+    } else if (!initList.empty()) {
+        code += "[" + std::to_string(initList.size()) + "]";
+    }
+    
+    if (!initList.empty()) {
+        code += " = {";
+        bool first = true;
+        for (auto *elem : initList) {
+            if (!first) code += ", ";
+            code += elem->toCpp(varSet);
+            first = false;
+        }
+        code += "}";
+    }
+    
+    code += ";";
+    varSet.insert(arrayName);
+    return code;
+}
+
+toCpp(ArrayAssignStmt){
+    return arrayName + "[" + indexExpr->toCpp(varSet) + "] = " + valueExpr->toCpp(varSet) + ";";
+}
+
+toCpp(ForStmt){
+    std::string code = "for (";
+    
+    if (init) {
+        std::string initCode = init->toCpp(varSet);
+        if (!initCode.empty() && initCode.back() == ';') {
+            initCode.pop_back();
+        }
+        code += initCode;
+    }
+    code += "; ";
+    
+    if (cond) {
+        code += cond->toCpp(varSet);
+    }
+    code += "; ";
+    
+    if (update) {
+        std::string updateCode = update->toCpp(varSet);
+        if (!updateCode.empty() && updateCode.back() == ';') {
+            updateCode.pop_back();
+        }
+        code += updateCode;
+    }
+    code += ") ";
+    
+    if (body) {
+        code += body->toCpp(varSet);
+    }
+    
+    return code;
+}
+
+toCpp(SwitchStmt){
+    std::string code = "switch (" + expr->toCpp(varSet) + ") {\n";
+    
+    for (auto *c : cases) {
+        if (c) {
+            code += c->toCpp(varSet) + "\n";
+        }
+    }
+    
+    code += "}";
+    return code;
+}
+
+toCpp(CaseStmt){
+    std::string code = "case " + caseValue->toCpp(varSet) + ":\n";
+    
+    for (auto *stmt : stmts) {
+        if (stmt) {
+            code += "    " + stmt->toCpp(varSet) + "\n";
+        }
+    }
+    
+    return code;
+}
+
+toCpp(DefaultStmt){
+    std::string code = "default:\n";
+    
+    for (auto *stmt : stmts) {
+        if (stmt) {
+            code += "    " + stmt->toCpp(varSet) + "\n";
+        }
+    }
+    
+    return code;
+}
