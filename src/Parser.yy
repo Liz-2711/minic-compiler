@@ -350,15 +350,15 @@ unary : '!' unary
       ;
 primary :
       ENTERO_LIT {
-            $$ = new NumExpr(std::stoi(lexer.lexema));
+            $$ = $1;
       }
     | ASCII_IDENTIFIER '[' expression ']' {
         std::string arrName = reinterpret_cast<VarExpr*>($1)->var;
         $$ = new ArrayAccessExpr(arrName, $3);
     }
     | ASCII_IDENTIFIER {
-      std::cerr << "[DEBUG IDENT] lexema='" << lexer.lexema << "'\n";
-      $$ = new VarExpr(lexer.lexema);
+      // el lexer ya dejo el nodo en yylval; lexer.lexema puede ser del token siguiente
+      $$ = $1;
 }
     | Key_word_input '(' ')' { $$ = new InputExpr(); }
     | '(' expression ')' { $$ = $2; }

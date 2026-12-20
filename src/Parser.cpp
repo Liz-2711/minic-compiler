@@ -1112,7 +1112,7 @@ namespace miniC {
   case 72: // primary: ENTERO_LIT
 #line 352 "/home/lizjrz/Desktop/Compi_Class/Project/CompiII_Project/src/Parser.yy"
                  {
-            yylhs.value = new NumExpr(std::stoi(lexer.lexema));
+            yylhs.value = yystack_[0].value;
       }
 #line 1118 "/home/lizjrz/Desktop/Compi_Class/Project/CompiII_Project/src/Parser.cpp"
     break;
@@ -1129,8 +1129,8 @@ namespace miniC {
   case 74: // primary: ASCII_IDENTIFIER
 #line 359 "/home/lizjrz/Desktop/Compi_Class/Project/CompiII_Project/src/Parser.yy"
                        {
-      std::cerr << "[DEBUG IDENT] lexema='" << lexer.lexema << "'\n";
-      yylhs.value = new VarExpr(lexer.lexema);
+      // el lexer ya dejo el nodo en yylval; lexer.lexema puede ser del token siguiente
+      yylhs.value = yystack_[0].value;
 }
 #line 1136 "/home/lizjrz/Desktop/Compi_Class/Project/CompiII_Project/src/Parser.cpp"
     break;
